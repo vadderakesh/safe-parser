@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SafeParser — Easy JSON · XML · YAML Parser & Diff</title>
+  <meta name="description" content="A privacy-first, offline data parser and diff tool. Parse JSON, XML, YAML with zero network calls. All processing happens in your browser.">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- YAML parser (client-side only) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════ -->
+  <!--  Header                                 -->
+  <!-- ═══════════════════════════════════════ -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🛡</div>
+      <div>
+        <div class="logo-text">SafeParser</div>
+        <div class="logo-sub">Easy · Private · Secure</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="badge">🔒 No Network</span>
+      <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════ -->
+  <!--  Mode Tabs                              -->
+  <!-- ═══════════════════════════════════════ -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="switchMode('parser')" data-mode="parser">
+      <span class="tab-icon">⟐</span> Parser
+    </button>
+    <button class="mode-tab" onclick="switchMode('diff')" data-mode="diff">
+      <span class="tab-icon">⇋</span> Diff
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════ -->
+  <!--  App Container                          -->
+  <!-- ═══════════════════════════════════════ -->
+  <div class="app-container">
+
+    <!-- ─── Parser View ─── -->
+    <div class="parser-view" id="parserView">
+
+      <!-- Input Panel -->
+      <div class="input-panel" id="inputPanel">
+        <div class="panel-header">
+          <span class="panel-title">Input</span>
+          <div class="panel-actions">
+            <button class="btn-sm" onclick="triggerUpload('inputEditor')">📂 Upload</button>
+            <button class="btn-sm" onclick="loadSample()">Sample</button>
+            <button class="btn-sm" onclick="clearInput()">Clear</button>
+          </div>
+        </div>
+        <div class="editor-area" id="inputEditorArea">
+          <div class="editor-with-lines">
+            <div class="line-gutter" id="inputGutter"><div>1</div></div>
+            <textarea id="inputEditor" placeholder="Paste your JSON, XML, or YAML here — or drag & drop a file..." spellcheck="false"></textarea>
+          </div>
+          <div class="upload-zone" id="inputUploadZone">
+            <span class="upload-zone-text">Drop file here</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resize Handle -->
+      <div class="resize-handle" id="resizeHandle"></div>
+
+      <!-- Output Panel -->
+      <div class="output-panel" id="outputPanel">
+        <div class="panel-header">
+          <span class="panel-title">Output</span>
+          <div class="panel-actions">
+            <button class="btn-sm" id="viewTreeBtn" onclick="setView('tree')">🌳 Tree</button>
+            <button class="btn-sm active" id="viewRawBtn" onclick="setView('raw')">{ } Raw</button>
+            <button class="btn-sm" onclick="toggleSearch()">🔍</button>
+            <button class="btn-sm" onclick="copyOutput()">📋 Copy</button>
+            <div class="convert-dropdown">
+              <button class="btn-sm" onclick="toggleConvertMenu()">⟳ Convert</button>
+              <div class="convert-menu" id="convertMenu">
+                <button class="convert-option" onclick="convertTo('json')">→ JSON</button>
+                <button class="convert-option" onclick="convertTo('xml')">→ XML</button>
+                <button class="convert-option" onclick="convertTo('yaml')">→ YAML</button>
+              </div>
+            </div>
+            <button class="btn-sm" onclick="downloadOutput()">⬇ Download</button>
+          </div>
+        </div>
+        <div class="search-bar hidden" id="searchBar">
+          <input type="text" class="search-input" id="searchInput" placeholder="Search keys or values..." oninput="performSearch(this.value)">
+          <span class="search-info" id="searchInfo"></span>
+          <button class="btn-sm" onclick="toggleSearch()">✕</button>
+        </div>
+        <div class="error-banner" id="errorBanner"></div>
+        <div class="output-content" id="outputContent">
+          <div class="empty-state">
+            <div class="empty-icon">⟐</div>
+            <div class="empty-text">Paste data or upload a file to parse</div>
+            <div class="empty-hint">Auto-detects JSON, XML, and YAML</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Diff View ─── -->
+    <div class="diff-view hidden" id="diffView">
+
+      <!-- Original (A) Panel -->
+      <div class="diff-panel">
+        <div class="panel-header">
+          <span class="panel-title">Original (A)</span>
+          <div class="panel-actions">
+            <button class="btn-sm" onclick="triggerUpload('diffEditorA')">📂 Upload</button>
+            <button class="btn-sm" onclick="loadDiffSample()">Sample</button>
+          </div>
+        </div>
+        <div class="editor-area" id="diffEditorAArea">
+          <div class="editor-with-lines">
+            <div class="line-gutter" id="diffAGutter"><div>1</div></div>
+            <textarea id="diffEditorA" placeholder="Paste original data or drop a file..." spellcheck="false"></textarea>
+          </div>
+          <div class="upload-zone" id="diffAUploadZone">
+            <span class="upload-zone-text">Drop file here</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="resize-handle"></div>
+
+      <!-- Modified (B) Panel -->
+      <div class="diff-panel">
+        <div class="panel-header">
+          <span class="panel-title">Modified (B)</span>
+          <div class="panel-actions">
+            <button class="btn-sm" onclick="triggerUpload('diffEditorB')">📂 Upload</button>
+            <button class="btn-sm" onclick="swapDiffInputs()">⇋ Swap</button>
+          </div>
+        </div>
+        <div class="editor-area" id="diffEditorBArea">
+          <div class="editor-with-lines">
+            <div class="line-gutter" id="diffBGutter"><div>1</div></div>
+            <textarea id="diffEditorB" placeholder="Paste modified data or drop a file..." spellcheck="false"></textarea>
+          </div>
+          <div class="upload-zone" id="diffBUploadZone">
+            <span class="upload-zone-text">Drop file here</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="resize-handle"></div>
+
+      <!-- Diff Result Panel -->
+      <div class="diff-panel" style="min-width:320px">
+        <div class="panel-header">
+          <span class="panel-title">Diff Result</span>
+          <div class="panel-actions">
+            <button class="btn-sm active" id="dmChanges" onclick="setDiffMode('changes')">Changes Only</button>
+            <button class="btn-sm" id="dmUnified" onclick="setDiffMode('unified')">Unified</button>
+            <button class="btn-sm" id="dmSbs" onclick="setDiffMode('sbs')">Side-by-Side</button>
+            <button class="btn-sm" onclick="copyDiffResult()" title="Copy diff result">📋 Copy</button>
+          </div>
+        </div>
+        <div class="diff-output">
+          <div class="diff-stats" id="diffStats" style="display:none;"></div>
+          <div class="error-banner" id="diffError"></div>
+          <div class="diff-result" id="diffResult">
+            <div class="empty-state">
+              <div class="empty-icon">⇋</div>
+              <div class="empty-text">Enter text in both panels to compare</div>
+              <div class="empty-hint">Works with any text — JSON, XML, YAML, logs, code, config, etc.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Status Bar ─── -->
+    <div class="status-bar">
+      <div class="status-left">
+        <span><span class="status-indicator empty" id="statusDot"></span></span>
+        <span id="statusText">Ready</span>
+      </div>
+      <div class="status-right">
+        <span id="charCount">0 chars</span>
+        <span id="lineCount">0 lines</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Hidden file input -->
+  <input type="file" class="file-input-hidden" id="fileInput" accept=".json,.xml,.yaml,.yml,.txt">
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ═══════════════════════════════════════ -->
+  <!--  Scripts (order matters: deps first)    -->
+  <!-- ═══════════════════════════════════════ -->
+  <script src="js/parser.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/diff.js"></script>
+  <script src="js/ui.js"></script>
+
+</body>
+</html>
